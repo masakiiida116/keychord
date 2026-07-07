@@ -1,0 +1,876 @@
+<title>コード譜メーカー — 鍵盤運指ビューア</title>
+<style>
+  :root{
+    --page-bg:#f2f1ee;
+    --surface:#ffffff;
+    --surface-2:#e8e6df;
+    --ink:#1b1a17;
+    --ink-secondary:#5c5a54;
+    --ink-muted:#8a877e;
+    --hairline:rgba(11,11,11,0.14);
+    --accent:#9c7a2e;
+    --on-accent:#ffffff;
+    --accent-tint:#ece2cc;
+    --rh:#2a78d6;
+    --lh:#e34948;
+    --danger:#c23b3a;
+    --shadow: 0 1px 2px rgba(20,18,14,0.06), 0 6px 18px rgba(20,18,14,0.07);
+    --serif: 'Hiragino Mincho ProN','Yu Mincho','Georgia',serif;
+    --sans: 'Hiragino Kaku Gothic ProN','Yu Gothic Medium','Yu Gothic','Segoe UI',sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --page-bg:#14161a;
+      --surface:#1c1f24;
+      --surface-2:#23262c;
+      --ink:#f3f2ee;
+      --ink-secondary:#b4b2a9;
+      --ink-muted:#8a877e;
+      --hairline:rgba(255,255,255,0.14);
+      --accent:#d3a94f;
+      --on-accent:#1b1a17;
+      --accent-tint:#3a2f1a;
+      --rh:#3987e5;
+      --lh:#e66767;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 22px rgba(0,0,0,0.35);
+    }
+  }
+  :root[data-theme="dark"]{
+    --page-bg:#14161a; --surface:#1c1f24; --surface-2:#23262c; --ink:#f3f2ee;
+    --ink-secondary:#b4b2a9; --ink-muted:#8a877e; --hairline:rgba(255,255,255,0.14);
+    --accent:#d3a94f; --on-accent:#1b1a17; --accent-tint:#3a2f1a; --rh:#3987e5; --lh:#e66767;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 22px rgba(0,0,0,0.35);
+  }
+  :root[data-theme="light"]{
+    --page-bg:#f2f1ee; --surface:#ffffff; --surface-2:#e8e6df; --ink:#1b1a17;
+    --ink-secondary:#5c5a54; --ink-muted:#8a877e; --hairline:rgba(11,11,11,0.14);
+    --accent:#9c7a2e; --on-accent:#ffffff; --accent-tint:#ece2cc; --rh:#2a78d6; --lh:#e34948;
+    --shadow: 0 1px 2px rgba(20,18,14,0.06), 0 6px 18px rgba(20,18,14,0.07);
+  }
+
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--page-bg);color:var(--ink);font-family:var(--sans);line-height:1.5;}
+
+  a{color:inherit;}
+
+  .app-header{
+    background: linear-gradient(180deg,#232019,#161410);
+    color:#f4efe4;
+    padding:28px 24px 22px;
+    border-bottom:3px solid var(--accent);
+  }
+  @media (prefers-color-scheme: dark){ .app-header{ border-bottom-color:#c99a4a; } }
+  .app-header h1{
+    font-family:var(--serif);
+    font-weight:700;
+    font-size:clamp(22px,4vw,32px);
+    margin:0 0 6px;
+    letter-spacing:.02em;
+    text-wrap:balance;
+  }
+  .app-header p{
+    margin:0;
+    font-size:14px;
+    color:#cfc7b3;
+    max-width:62ch;
+  }
+
+  main{max-width:1180px;margin:0 auto;padding:22px 20px 100px;}
+
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--hairline);
+    border-radius:14px;
+    box-shadow:var(--shadow);
+    padding:18px 20px;
+    margin-bottom:20px;
+  }
+  .panel h2{
+    font-family:var(--serif);
+    font-size:16px;
+    margin:0 0 12px;
+    color:var(--ink);
+  }
+
+  .add-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+  .add-row input[type="text"]{
+    flex:1 1 260px;
+    min-width:180px;
+    padding:10px 14px;
+    border-radius:999px;
+    border:1px solid var(--hairline);
+    background:var(--page-bg);
+    color:var(--ink);
+    font-size:14px;
+  }
+  select{
+    padding:9px 12px;
+    border-radius:999px;
+    border:1px solid var(--hairline);
+    background:var(--page-bg);
+    color:var(--ink);
+    font-size:14px;
+  }
+  button{
+    font-family:var(--sans);
+    cursor:pointer;
+  }
+  .btn{
+    padding:9px 18px;
+    border-radius:999px;
+    border:1px solid var(--hairline);
+    background:var(--surface-2);
+    color:var(--ink);
+    font-size:14px;
+    font-weight:600;
+    transition:transform .12s ease, filter .12s ease;
+  }
+  .btn:hover{filter:brightness(1.05);}
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{
+    background:var(--accent);
+    color:var(--on-accent);
+    border-color:transparent;
+  }
+  .btn-ghost{
+    background:transparent;
+  }
+  button:focus-visible, input:focus-visible, select:focus-visible{
+    outline:2px solid var(--accent);
+    outline-offset:2px;
+  }
+
+  .hint{font-size:12px;color:var(--ink-muted);margin:0;}
+  .parse-status{font-size:12px;color:var(--danger);min-height:16px;margin:4px 0 0;}
+
+  .progression-strip{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:4px;
+    padding:14px 4px;
+  }
+  .progression-strip .chip{
+    font-family:var(--serif);
+    font-weight:700;
+    font-size:15px;
+    padding:6px 12px;
+    border-radius:8px;
+    background:var(--surface-2);
+    border:1px solid var(--hairline);
+  }
+  .progression-strip .arrow{color:var(--ink-muted);font-size:14px;padding:0 2px;}
+  .progression-strip .empty{color:var(--ink-muted);font-size:14px;font-style:italic;}
+
+  .cards-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+    gap:18px;
+  }
+  .chord-card{
+    background:var(--surface);
+    border:1px solid var(--hairline);
+    border-radius:12px;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+    animation:cardIn .25s ease;
+  }
+  @media (prefers-reduced-motion: reduce){ .chord-card{animation:none;} }
+  @keyframes cardIn{
+    from{opacity:0; transform:translateY(6px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+  .card-controls{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:8px 10px;
+    background:var(--surface-2);
+    border-bottom:1px solid var(--hairline);
+  }
+  .card-controls .drag-handle{
+    cursor:grab;
+    color:var(--ink-muted);
+    font-size:15px;
+    padding:2px 6px;
+    user-select:none;
+  }
+  .card-controls .idx{
+    font-size:12px;
+    color:var(--ink-muted);
+    font-variant-numeric:tabular-nums;
+  }
+  .card-controls .del-btn{
+    background:transparent;
+    border:none;
+    color:var(--ink-muted);
+    font-size:16px;
+    line-height:1;
+    padding:2px 8px;
+    border-radius:6px;
+  }
+  .card-controls .del-btn:hover{color:var(--danger);background:var(--accent-tint);}
+  .chord-card.drag-over{outline:2px dashed var(--accent);outline-offset:-2px;}
+
+  .svg-holder{padding:6px 4px;}
+  .svg-holder svg{display:block;width:100%;height:auto;}
+
+  .lh-shape-row{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:10px;}
+  .fg-label{
+    font-size:12px;
+    font-weight:700;
+    color:var(--ink-secondary);
+    letter-spacing:.02em;
+    margin-right:2px;
+  }
+  .radio-pill{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:13px;
+    cursor:pointer;
+    padding:6px 12px;
+    border-radius:999px;
+    border:1px solid var(--hairline);
+    background:var(--page-bg);
+  }
+  .radio-pill input{accent-color:var(--accent);}
+  .radio-pill:has(input:checked){background:var(--accent-tint);border-color:var(--accent);}
+
+  .identify-keyboard-holder{max-width:360px;}
+  .identify-keyboard-holder svg{cursor:pointer;}
+  .identify-actions{margin:8px 0;}
+  .identify-result{min-height:20px;}
+  .identify-candidates{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip-candidate{
+    font-family:var(--serif);
+    font-weight:700;
+  }
+
+  .export-bar{
+    position:sticky;
+    bottom:0;
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    padding:14px 20px;
+    background:linear-gradient(0deg, var(--page-bg) 60%, transparent);
+  }
+
+  footer.credit{
+    text-align:center;
+    font-size:11px;
+    color:var(--ink-muted);
+    padding:0 20px 20px;
+  }
+
+  @media print{
+    .app-header{background:#fff !important;color:#1b1a17 !important;border-bottom:2px solid #9c7a2e;}
+    .app-header p, .add-row, .lh-shape-row, .hint, .parse-status, .export-bar, .card-controls, .identify-panel{display:none !important;}
+    main{padding:10px 6px;max-width:100%;}
+    .panel{box-shadow:none;border:none;padding:4px 0;}
+    .cards-grid{grid-template-columns:repeat(2,1fr);}
+    .chord-card{break-inside:avoid;box-shadow:none;border:1px solid #ccc;}
+    body{background:#fff;}
+    footer.credit{display:none;}
+  }
+</style>
+
+<div class="app-header">
+  <h1>コード譜メーカー</h1>
+  <p>コードを入力すると、鍵盤上での左手・右手の押さえ方を自動表示します。オンコード（分数コード）にも対応。逆に鍵盤をクリックしてコード名を調べることもできます。進行を組み立てて、画像や印刷でコード譜として保存しましょう。</p>
+</div>
+
+<main>
+  <section class="panel add-panel">
+    <h2>コードを追加</h2>
+    <div class="add-row">
+      <input type="text" id="quickInput" placeholder="例: C, G7, Am7, G/B のように入力してEnter" autocomplete="off">
+      <button class="btn btn-primary" id="quickAddBtn">追加</button>
+    </div>
+    <div class="add-row">
+      <select id="rootSelect" aria-label="ルート音"></select>
+      <select id="qualitySelect" aria-label="コードの種類"></select>
+      <span class="fg-label">on</span>
+      <select id="bassSelect" aria-label="オンコードのベース音"></select>
+      <button class="btn" id="selectAddBtn">選んで追加</button>
+      <span style="flex:1"></span>
+      <button class="btn btn-ghost" id="clearAllBtn">すべてクリア</button>
+    </div>
+    <p class="hint">対応コード: メジャー / m / 5 / 6 / m6 / 7 / maj7 / m7 / dim / dim7 / m7b5 / aug / sus2 / sus4 / 9 / maj9 / m9 / add9（カンマ・スペース区切りで複数まとめて追加できます）。オンコードは「G/B」のようにスラッシュで指定できます。</p>
+    <p class="parse-status" id="parseStatus"></p>
+  </section>
+
+  <section class="panel">
+    <h2>左手の形</h2>
+    <div class="lh-shape-row">
+      <span class="fg-label">すべてのコードに適用:</span>
+      <label class="radio-pill"><input type="radio" name="lhShape" value="fifth" checked> ルート＋5度</label>
+      <label class="radio-pill"><input type="radio" name="lhShape" value="octave"> ルート＋1オクターブ上</label>
+    </div>
+    <p class="hint">オンコード（例: G/B）では、指定したベース音を左手のルートとして使います。</p>
+  </section>
+
+  <section class="panel">
+    <h2>進行</h2>
+    <div class="progression-strip" id="progressionStrip"></div>
+  </section>
+
+  <section class="cards-grid" id="cardsGrid"></section>
+
+  <section class="panel identify-panel">
+    <h2>鍵盤からコードを逆引き</h2>
+    <p class="hint">押さえ方が分かっていてコード名が分からないときは、鍵盤をクリックして選んでみてください（2つ以上）。</p>
+    <div class="identify-keyboard-holder" id="identifyKeyboardHolder"></div>
+    <div class="identify-actions">
+      <button class="btn btn-ghost" id="identifyClearBtn">クリア</button>
+    </div>
+    <div class="identify-result" id="identifyResult"></div>
+  </section>
+</main>
+
+<div class="export-bar">
+  <button class="btn" id="exportPngBtn">画像として保存</button>
+  <button class="btn btn-primary" id="printBtn">印刷 / PDFで保存</button>
+</div>
+<footer class="credit">左手はルート（またはオンコードのベース音）を基準に、選んだ形で自動表示します。右手は基本形のコードトーンを表示します。</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  const ROOTS = [
+    {name:'C',pc:0},{name:'C#',pc:1},{name:'Db',pc:1},{name:'D',pc:2},{name:'D#',pc:3},{name:'Eb',pc:3},
+    {name:'E',pc:4},{name:'F',pc:5},{name:'F#',pc:6},{name:'Gb',pc:6},{name:'G',pc:7},{name:'G#',pc:8},
+    {name:'Ab',pc:8},{name:'A',pc:9},{name:'A#',pc:10},{name:'Bb',pc:10},{name:'B',pc:11}
+  ];
+
+  const QUALITIES = {
+    '':     {label:'メジャー', intervals:[0,4,7]},
+    'm':    {label:'マイナー', intervals:[0,3,7]},
+    '5':    {label:'パワーコード', intervals:[0,7]},
+    '7':    {label:'セブンス', intervals:[0,4,7,10]},
+    'maj7': {label:'メジャーセブンス', intervals:[0,4,7,11]},
+    'm7':   {label:'マイナーセブンス', intervals:[0,3,7,10]},
+    'dim':  {label:'ディミニッシュ', intervals:[0,3,6]},
+    'dim7': {label:'ディミニッシュセブンス', intervals:[0,3,6,9]},
+    'm7b5': {label:'マイナー7フラット5', intervals:[0,3,6,10]},
+    'aug':  {label:'オーギュメント', intervals:[0,4,8]},
+    'sus2': {label:'サスペンデッド2', intervals:[0,2,7]},
+    'sus4': {label:'サスペンデッド4', intervals:[0,5,7]},
+    '6':    {label:'シックス', intervals:[0,4,7,9]},
+    'm6':   {label:'マイナーシックス', intervals:[0,3,7,9]},
+    '9':    {label:'ナインス', intervals:[0,4,7,10,14]},
+    'maj9': {label:'メジャーナインス', intervals:[0,4,7,11,14]},
+    'm9':   {label:'マイナーナインス', intervals:[0,3,7,10,14]},
+    'add9': {label:'アドナインス', intervals:[0,4,7,14]}
+  };
+  const QUALITY_KEYS_BY_LEN = Object.keys(QUALITIES).sort((a,b)=>b.length-a.length);
+
+  const JP_SHARP = ['ド','ド#','レ','レ#','ミ','ファ','ファ#','ソ','ソ#','ラ','ラ#','シ'];
+  const JP_FLAT   = ['ド','レ♭','レ','ミ♭','ミ','ファ','ソ♭','ソ','ラ♭','ラ','シ♭','シ'];
+
+  const LIGHT = {
+    ink:'#1b1a17', inkSecondary:'#5c5a54', inkMuted:'#8a877e',
+    whiteKey:'#fdfcf9', whiteKeyStroke:'#c9c6bb',
+    blackKey:'#232323', blackKeyStroke:'#000000',
+    rh:'#2a78d6', lh:'#e34948', accent:'#9c7a2e', surface:'#ffffff'
+  };
+  const DARK = {
+    ink:'#f3f2ee', inkSecondary:'#b4b2a9', inkMuted:'#8a877e',
+    whiteKey:'#e9e7e0', whiteKeyStroke:'#9a988f',
+    blackKey:'#121212', blackKeyStroke:'#000000',
+    rh:'#3987e5', lh:'#e66767', accent:'#d3a94f', surface:'#1c1f24'
+  };
+
+  // --- keyboard geometry constants (shared by render + export) ---
+  const KB_START=48, KB_END=84; // C3..C6
+  const KB_WW=13, KB_WB=8, KB_WHITE_H=76, KB_BLACK_H=46;
+  const KB_PADX=16, KB_PADY=64;
+  const WHITE_PCS=[0,2,4,5,7,9,11], BLACK_PCS=[1,3,6,8,10];
+  let KB_WHITE_COUNT=0;
+  for(let m=KB_START;m<=KB_END;m++){ if(WHITE_PCS.includes(((m%12)+12)%12)) KB_WHITE_COUNT++; }
+  const CARD_W = KB_PADX*2 + KB_WHITE_COUNT*KB_WW;
+  const LEGEND_Y = KB_PADY + KB_WHITE_H + 22;
+  const TEXT_Y1 = LEGEND_Y + 20;
+  const TEXT_Y2 = LEGEND_Y + 38;
+  const CARD_H = TEXT_Y2 + 14;
+
+  let idCounter = 1;
+  const state = { chords: [] };
+
+  function pc(midi){ return ((midi%12)+12)%12; }
+
+  function jpName(midi, useFlats){
+    return (useFlats?JP_FLAT:JP_SHARP)[pc(midi)];
+  }
+
+  function escapeXML(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  let lhShapeMode = 'fifth'; // 'fifth' | 'octave'
+
+  function computeLHMidis(bassPc, shapeMode){
+    const rootMidi = 48+bassPc; // octave 3
+    let secondMidi;
+    if(shapeMode==='octave'){
+      secondMidi = rootMidi+12;
+    } else {
+      secondMidi = 48+((bassPc+7)%12);
+      while(secondMidi<=rootMidi) secondMidi+=12;
+    }
+    return [rootMidi, secondMidi];
+  }
+
+  function makeChord(rootPc, rootLabel, qualityKey, slash){
+    const q = QUALITIES[qualityKey];
+    const intervals = q.intervals;
+    const allPcs = intervals.map(iv=>(rootPc+iv)%12);
+    const rhPcs = intervals.length>=5 ? allPcs.filter((_,i)=>i!==2) : allPcs.slice();
+
+    const rootMidiRH = 60+rootPc; // octave 4
+    const rhMidis=[rootMidiRH];
+    let prev=rootMidiRH;
+    for(let i=1;i<rhPcs.length;i++){
+      let m = 60+rhPcs[i];
+      while(m<=prev) m+=12;
+      rhMidis.push(m); prev=m;
+    }
+
+    const bassPc = slash ? slash.pc : rootPc;
+    const displayName = rootLabel+qualityKey+(slash?('/'+slash.label):'');
+
+    return {
+      id:'c'+(idCounter++),
+      displayName,
+      qualityLabel: q.label,
+      useFlats: rootLabel.indexOf('b')!==-1 || (!!slash && slash.label.indexOf('b')!==-1),
+      rootPc, qualityKey, bassPc,
+      rhMidis
+    };
+  }
+
+  function parseRootToken(str){
+    const m = String(str).trim().match(/^([A-Ga-g])([#b]?)$/);
+    if(!m) return null;
+    const rootName = m[1].toUpperCase()+m[2];
+    return ROOTS.find(r=>r.name.toLowerCase()===rootName.toLowerCase()) || null;
+  }
+
+  function parseChordToken(token){
+    token = token.trim();
+    if(!token) return null;
+    let mainPart = token, bassPart = null;
+    const slashIdx = token.indexOf('/');
+    if(slashIdx!==-1){
+      mainPart = token.slice(0,slashIdx).trim();
+      bassPart = token.slice(slashIdx+1).trim();
+    }
+    const m = mainPart.match(/^([A-Ga-g])([#b]?)(.*)$/);
+    if(!m) return {error:token};
+    const rootName = m[1].toUpperCase()+m[2];
+    const rest = m[3].trim().toLowerCase();
+    const rootEntry = ROOTS.find(r=>r.name.toLowerCase()===rootName.toLowerCase());
+    if(!rootEntry) return {error:token};
+    const qualityKey = QUALITY_KEYS_BY_LEN.find(k=>k.toLowerCase()===rest);
+    if(qualityKey===undefined) return {error:token};
+    let slash = null;
+    if(bassPart){
+      const bassEntry = parseRootToken(bassPart);
+      if(!bassEntry) return {error:token};
+      slash = {pc:bassEntry.pc, label:bassEntry.name};
+    }
+    return makeChord(rootEntry.pc, rootEntry.name, qualityKey, slash);
+  }
+
+  function identifyChord(pcsArr){
+    const results = [];
+    for(let root=0; root<12; root++){
+      const rel = Array.from(new Set(pcsArr.map(p=>((p-root+12)%12)))).sort((a,b)=>a-b);
+      for(const qKey of Object.keys(QUALITIES)){
+        const qIntervals = Array.from(new Set(QUALITIES[qKey].intervals.map(iv=>iv%12))).sort((a,b)=>a-b);
+        if(rel.length===qIntervals.length && rel.every((v,i)=>v===qIntervals[i])){
+          results.push({rootPc:root, qualityKey:qKey});
+        }
+      }
+    }
+    return results;
+  }
+
+  function currentColors(){
+    const explicit = document.documentElement.getAttribute('data-theme');
+    let mode;
+    if(explicit==='dark'||explicit==='light') mode=explicit;
+    else mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return mode==='dark' ? DARK : LIGHT;
+  }
+
+  // ---- SVG card builder ----
+  function buildCardSVG(chord, colors){
+    const lhMidis = computeLHMidis(chord.bassPc, lhShapeMode);
+    const hl = new Map();
+    function addHL(midi, color){
+      if(!hl.has(midi)) hl.set(midi, []);
+      hl.get(midi).push(color);
+    }
+    chord.rhMidis.forEach(m=>addHL(m,colors.rh));
+    lhMidis.forEach(m=>addHL(m,colors.lh));
+
+    let whiteXML='', blackXML='', overlayXML='';
+    const whiteIdx = {};
+    let wcount = 0;
+
+    function overlay(x,y,w,h,colorsArr,opacity){
+      if(colorsArr.length===1){
+        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${colorsArr[0]}" fill-opacity="${opacity}"/>`;
+      }
+      return `<rect x="${x}" y="${y}" width="${w/2}" height="${h}" fill="${colorsArr[0]}" fill-opacity="${opacity}"/>`+
+             `<rect x="${x+w/2}" y="${y}" width="${w/2}" height="${h}" fill="${colorsArr[1]}" fill-opacity="${opacity}"/>`;
+    }
+
+    for(let m=KB_START;m<=KB_END;m++){
+      const p = pc(m);
+      if(!WHITE_PCS.includes(p)) continue;
+      const x = KB_PADX + wcount*KB_WW;
+      whiteIdx[m] = wcount;
+      whiteXML += `<rect x="${x}" y="${KB_PADY}" width="${KB_WW}" height="${KB_WHITE_H}" fill="${colors.whiteKey}" stroke="${colors.whiteKeyStroke}" stroke-width="1"/>`;
+      if(p===0){
+        whiteXML += `<circle cx="${x+KB_WW/2}" cy="${KB_PADY+KB_WHITE_H-8}" r="2" fill="${colors.inkMuted}"/>`;
+      }
+      if(hl.has(m)){
+        overlayXML += overlay(x, KB_PADY, KB_WW, KB_WHITE_H, hl.get(m), 0.55);
+      }
+      wcount++;
+    }
+    for(let m=KB_START;m<=KB_END;m++){
+      const p = pc(m);
+      if(!BLACK_PCS.includes(p)) continue;
+      const leftIdx = whiteIdx[m-1];
+      const x = KB_PADX + (leftIdx+1)*KB_WW - KB_WB/2;
+      blackXML += `<rect x="${x}" y="${KB_PADY}" width="${KB_WB}" height="${KB_BLACK_H}" rx="1" fill="${colors.blackKey}" stroke="${colors.blackKeyStroke}" stroke-width="1"/>`;
+      if(hl.has(m)){
+        overlayXML += overlay(x, KB_PADY, KB_WB, KB_BLACK_H, hl.get(m), 0.85);
+      }
+    }
+
+    const rhText = '右手: ' + chord.rhMidis.map(m=>jpName(m,chord.useFlats)).join(' ');
+    const lhText = '左手: ' + lhMidis.map(m=>jpName(m,chord.useFlats)).join(' ');
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CARD_W} ${CARD_H}" style="width:100%;height:auto;display:block">
+      <rect x="0" y="0" width="${CARD_W}" height="${CARD_H}" fill="${colors.surface}"/>
+      <text x="${KB_PADX}" y="30" font-size="25" font-weight="700" fill="${colors.ink}" font-family="${SERIF_ATTR}">${escapeXML(chord.displayName)}</text>
+      <text x="${KB_PADX}" y="48" font-size="12" fill="${colors.inkSecondary}" font-family="${SANS_ATTR}">${escapeXML(chord.qualityLabel)}</text>
+      ${whiteXML}
+      ${blackXML}
+      ${overlayXML}
+      <rect x="${KB_PADX}" y="${LEGEND_Y-9}" width="10" height="10" rx="2" fill="${colors.rh}"/>
+      <text x="${KB_PADX+14}" y="${LEGEND_Y}" font-size="11" fill="${colors.inkSecondary}" font-family="${SANS_ATTR}">右手</text>
+      <rect x="${KB_PADX+55}" y="${LEGEND_Y-9}" width="10" height="10" rx="2" fill="${colors.lh}"/>
+      <text x="${KB_PADX+69}" y="${LEGEND_Y}" font-size="11" fill="${colors.inkSecondary}" font-family="${SANS_ATTR}">左手</text>
+      <text x="${KB_PADX}" y="${TEXT_Y1}" font-size="13" font-weight="600" fill="${colors.rh}" font-family="${SANS_ATTR}">${escapeXML(rhText)}</text>
+      <text x="${KB_PADX}" y="${TEXT_Y2}" font-size="13" font-weight="600" fill="${colors.lh}" font-family="${SANS_ATTR}">${escapeXML(lhText)}</text>
+    </svg>`;
+  }
+
+  // ---- identify keyboard (reverse lookup) ----
+  const IDK_START = 60, IDK_END = 72; // C4..C5
+  function buildIdentifyKeyboardSVG(selectedPcs, colors){
+    const W=15, WB=9, WH=88, BH=54, PADX=10, PADY=10;
+    let whiteXML='', blackXML='';
+    const whiteIdx={};
+    let wcount=0;
+    for(let m=IDK_START;m<=IDK_END;m++){
+      const p=pc(m);
+      if(!WHITE_PCS.includes(p)) continue;
+      const x=PADX+wcount*W;
+      whiteIdx[m]=wcount;
+      const sel = selectedPcs.has(p);
+      whiteXML += `<rect x="${x}" y="${PADY}" width="${W}" height="${WH}" fill="${sel?colors.accent:colors.whiteKey}" fill-opacity="${sel?0.9:1}" stroke="${colors.whiteKeyStroke}" stroke-width="1" data-pc="${p}" class="idk-key"/>`;
+      wcount++;
+    }
+    for(let m=IDK_START;m<=IDK_END;m++){
+      const p=pc(m);
+      if(!BLACK_PCS.includes(p)) continue;
+      const leftIdx=whiteIdx[m-1];
+      const x=PADX+(leftIdx+1)*W-WB/2;
+      const sel = selectedPcs.has(p);
+      blackXML += `<rect x="${x}" y="${PADY}" width="${WB}" height="${BH}" rx="1" fill="${sel?colors.accent:colors.blackKey}" fill-opacity="${sel?0.9:1}" stroke="${colors.blackKeyStroke}" stroke-width="1" data-pc="${p}" class="idk-key"/>`;
+    }
+    const totalW = PADX*2+wcount*W;
+    const totalH = PADY*2+WH;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" style="width:100%;max-width:340px;height:auto;display:block">${whiteXML}${blackXML}</svg>`;
+  }
+
+  const SERIF_ATTR = "Hiragino Mincho ProN, Yu Mincho, Georgia, serif";
+  const SANS_ATTR = "Hiragino Kaku Gothic ProN, Yu Gothic, Segoe UI, sans-serif";
+
+  // ---- rendering ----
+  const progressionStrip = document.getElementById('progressionStrip');
+  const cardsGrid = document.getElementById('cardsGrid');
+
+  function renderProgressionStrip(){
+    if(state.chords.length===0){
+      progressionStrip.innerHTML = '<span class="empty">まだコードがありません。上の入力欄から追加してください。</span>';
+      return;
+    }
+    progressionStrip.innerHTML = state.chords.map((c,i)=>
+      (i>0?'<span class="arrow">→</span>':'') + `<span class="chip">${escapeXML(c.displayName)}</span>`
+    ).join('');
+  }
+
+  function renderCards(colorsOverride){
+    const colors = colorsOverride || currentColors();
+    cardsGrid.innerHTML = state.chords.map((chord,i)=>`
+      <div class="chord-card" data-id="${chord.id}" draggable="false">
+        <div class="card-controls">
+          <span class="drag-handle" draggable="true" aria-label="並び替え" title="ドラッグで並び替え">⋮⋮</span>
+          <span class="idx">${i+1}</span>
+          <button class="del-btn" data-id="${chord.id}" aria-label="コードを削除">×</button>
+        </div>
+        <div class="svg-holder" id="svg-${chord.id}">${buildCardSVG(chord, colors)}</div>
+      </div>
+    `).join('');
+  }
+
+  function renderAll(){
+    renderProgressionStrip();
+    renderCards();
+    renderIdentify();
+  }
+
+  // ---- add / remove / reorder ----
+  const quickInput = document.getElementById('quickInput');
+  const parseStatus = document.getElementById('parseStatus');
+  const rootSelect = document.getElementById('rootSelect');
+  const qualitySelect = document.getElementById('qualitySelect');
+  const bassSelect = document.getElementById('bassSelect');
+
+  ROOTS.forEach(r=>{
+    const opt = document.createElement('option');
+    opt.value = r.pc; opt.dataset.label = r.name;
+    opt.textContent = `${r.name} (${JP_SHARP[r.pc]})`;
+    rootSelect.appendChild(opt);
+  });
+  Object.keys(QUALITIES).forEach(key=>{
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = (key===''?'(なし)':key) + ' — ' + QUALITIES[key].label;
+    qualitySelect.appendChild(opt);
+  });
+  (function(){
+    const noneOpt = document.createElement('option');
+    noneOpt.value = ''; noneOpt.textContent = 'なし（ルートと同じ）';
+    bassSelect.appendChild(noneOpt);
+    ROOTS.forEach(r=>{
+      const opt = document.createElement('option');
+      opt.value = r.pc; opt.dataset.label = r.name;
+      opt.textContent = `${r.name} (${JP_SHARP[r.pc]})`;
+      bassSelect.appendChild(opt);
+    });
+  })();
+
+  function handleQuickAdd(){
+    const val = quickInput.value.replace(/\s*\/\s*/g,'/');
+    const tokens = val.split(/[,\s、，]+/).map(t=>t.trim()).filter(Boolean);
+    if(tokens.length===0) return;
+    const errors = [];
+    tokens.forEach(tok=>{
+      const result = parseChordToken(tok);
+      if(!result || result.error) errors.push(tok);
+      else state.chords.push(result);
+    });
+    quickInput.value = '';
+    parseStatus.textContent = errors.length ? `認識できませんでした: ${errors.join(', ')}` : '';
+    renderAll();
+  }
+
+  document.getElementById('quickAddBtn').addEventListener('click', handleQuickAdd);
+  quickInput.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); handleQuickAdd(); } });
+
+  document.getElementById('selectAddBtn').addEventListener('click', ()=>{
+    const rootPc = parseInt(rootSelect.value,10);
+    const rootLabel = rootSelect.selectedOptions[0].dataset.label;
+    const qualityKey = qualitySelect.value;
+    let slash = null;
+    if(bassSelect.value !== ''){
+      slash = {pc:parseInt(bassSelect.value,10), label:bassSelect.selectedOptions[0].dataset.label};
+    }
+    state.chords.push(makeChord(rootPc, rootLabel, qualityKey, slash));
+    renderAll();
+  });
+
+  document.getElementById('clearAllBtn').addEventListener('click', ()=>{
+    if(state.chords.length===0) return;
+    if(window.confirm('すべてのコードを削除しますか？')){
+      state.chords = [];
+      renderAll();
+    }
+  });
+
+  cardsGrid.addEventListener('click', e=>{
+    const delBtn = e.target.closest('.del-btn');
+    if(delBtn){
+      const id = delBtn.dataset.id;
+      state.chords = state.chords.filter(c=>c.id!==id);
+      renderAll();
+    }
+  });
+
+  document.querySelectorAll('input[name="lhShape"]').forEach(input=>{
+    input.addEventListener('change', ()=>{
+      if(input.checked) lhShapeMode = input.value;
+      renderCards();
+    });
+  });
+
+  // drag reorder
+  let dragSourceId = null;
+  cardsGrid.addEventListener('dragstart', e=>{
+    const handle = e.target.closest('.drag-handle');
+    if(!handle){ e.preventDefault(); return; }
+    const card = e.target.closest('.chord-card');
+    dragSourceId = card.dataset.id;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragSourceId);
+  });
+  cardsGrid.addEventListener('dragover', e=>{
+    const card = e.target.closest('.chord-card');
+    if(!card) return;
+    e.preventDefault();
+    card.classList.add('drag-over');
+  });
+  cardsGrid.addEventListener('dragleave', e=>{
+    const card = e.target.closest('.chord-card');
+    if(card) card.classList.remove('drag-over');
+  });
+  cardsGrid.addEventListener('drop', e=>{
+    const card = e.target.closest('.chord-card');
+    if(!card || !dragSourceId) return;
+    e.preventDefault();
+    card.classList.remove('drag-over');
+    const targetId = card.dataset.id;
+    if(targetId===dragSourceId) return;
+    const fromIdx = state.chords.findIndex(c=>c.id===dragSourceId);
+    const toIdx = state.chords.findIndex(c=>c.id===targetId);
+    if(fromIdx===-1||toIdx===-1) return;
+    const [moved] = state.chords.splice(fromIdx,1);
+    state.chords.splice(toIdx,0,moved);
+    dragSourceId = null;
+    renderAll();
+  });
+
+  // ---- export ----
+  function svgStringToImage(svgStr){
+    return new Promise((resolve,reject)=>{
+      const svg64 = btoa(unescape(encodeURIComponent(svgStr)));
+      const img = new Image();
+      img.onload = ()=>resolve(img);
+      img.onerror = reject;
+      img.src = 'data:image/svg+xml;base64,'+svg64;
+    });
+  }
+
+  async function exportPNG(){
+    if(state.chords.length===0){ window.alert('コードを追加してから保存してください。'); return; }
+    const colors = LIGHT;
+    const scale = 2;
+    const cols = Math.min(3, state.chords.length);
+    const rows = Math.ceil(state.chords.length/cols);
+    const gap = 20*scale;
+    const pxW = CARD_W*scale, pxH = CARD_H*scale;
+    const topH = 64*scale;
+    const canvas = document.createElement('canvas');
+    canvas.width = cols*pxW + (cols+1)*gap;
+    canvas.height = rows*pxH + (rows+1)*gap + topH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#f2f1ee';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#1b1a17';
+    ctx.font = `700 ${28*scale}px "Hiragino Mincho ProN","Yu Mincho",serif`;
+    ctx.fillText('コード譜', gap, 42*scale);
+    ctx.font = `${13*scale}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;
+    ctx.fillStyle = '#5c5a54';
+    ctx.fillText(state.chords.map(c=>c.displayName).join('  →  '), gap, 58*scale);
+
+    for(let i=0;i<state.chords.length;i++){
+      const chord = state.chords[i];
+      const svgStr = buildCardSVG(chord, colors);
+      const img = await svgStringToImage(svgStr);
+      const col = i%cols, row = Math.floor(i/cols);
+      const x = gap + col*(pxW+gap);
+      const y = topH + gap + row*(pxH+gap);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#d8d5cb';
+      ctx.fillRect(x,y,pxW,pxH);
+      ctx.strokeRect(x,y,pxW,pxH);
+      ctx.drawImage(img,x,y,pxW,pxH);
+    }
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url; a.download = 'chord-sheet.png'; a.click();
+  }
+
+  document.getElementById('exportPngBtn').addEventListener('click', ()=>{ exportPNG(); });
+  document.getElementById('printBtn').addEventListener('click', ()=>{ window.print(); });
+
+  window.addEventListener('beforeprint', ()=>renderCards(LIGHT));
+  window.addEventListener('afterprint', ()=>renderCards(currentColors()));
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ()=>{ renderCards(); renderIdentify(); });
+  new MutationObserver(()=>{ renderCards(); renderIdentify(); }).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+  // ---- reverse lookup (keyboard -> chord name) ----
+  const selectedPcs = new Set();
+  const identifyKeyboardHolder = document.getElementById('identifyKeyboardHolder');
+  const identifyResult = document.getElementById('identifyResult');
+
+  function renderIdentify(){
+    const colors = currentColors();
+    identifyKeyboardHolder.innerHTML = buildIdentifyKeyboardSVG(selectedPcs, colors);
+    if(selectedPcs.size < 2){
+      identifyResult.innerHTML = '<p class="hint">2つ以上の鍵盤を選ぶと候補が表示されます。</p>';
+      return;
+    }
+    const matches = identifyChord(Array.from(selectedPcs));
+    if(matches.length===0){
+      identifyResult.innerHTML = '<p class="hint">一致するコードが見つかりませんでした。</p>';
+      return;
+    }
+    identifyResult.innerHTML = '<div class="identify-candidates">' + matches.map(m=>{
+      const rootEntry = ROOTS.find(r=>r.pc===m.rootPc && r.name.indexOf('#')===-1 && r.name.indexOf('b')===-1) ||
+                         ROOTS.find(r=>r.pc===m.rootPc && r.name.indexOf('b')===-1) ||
+                         ROOTS.find(r=>r.pc===m.rootPc);
+      const name = rootEntry.name + m.qualityKey;
+      return `<button class="btn chip-candidate" data-root="${m.rootPc}" data-rootlabel="${escapeXML(rootEntry.name)}" data-quality="${escapeXML(m.qualityKey)}">${escapeXML(name)} を追加</button>`;
+    }).join('') + '</div>';
+  }
+
+  identifyKeyboardHolder.addEventListener('click', e=>{
+    const key = e.target.closest('.idk-key');
+    if(!key) return;
+    const p = parseInt(key.dataset.pc,10);
+    if(selectedPcs.has(p)) selectedPcs.delete(p); else selectedPcs.add(p);
+    renderIdentify();
+  });
+  document.getElementById('identifyClearBtn').addEventListener('click', ()=>{
+    selectedPcs.clear();
+    renderIdentify();
+  });
+  identifyResult.addEventListener('click', e=>{
+    const btn = e.target.closest('.chip-candidate');
+    if(!btn) return;
+    state.chords.push(makeChord(parseInt(btn.dataset.root,10), btn.dataset.rootlabel, btn.dataset.quality, null));
+    renderProgressionStrip();
+    renderCards();
+  });
+
+  // seed with a familiar progression (includes an on-chord example)
+  ['C','G/B','Am','F'].forEach(tok=>{
+    const chord = parseChordToken(tok);
+    if(chord && !chord.error) state.chords.push(chord);
+  });
+  renderAll();
+})();
+</script>
